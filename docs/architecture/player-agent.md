@@ -8,7 +8,7 @@ The message process is a sibling of simulation and communication, spawned by the
 
 ## Team membership
 
-A team is a subscription to the pub/sub MPI. A player and an agent family join the same team. Membership is how the message service knows which shared map and which desire/inspection channels they share.
+A team is a subscription to the pub/sub MPI. A player and an agent join the same team. Membership is how the message service knows which shared map and which desire/inspection channels they share. There is no family member.
 
 ## Shared map
 
@@ -17,17 +17,17 @@ The message service holds a per-team cached map. Players and agents see the same
 ## Inspection and desires
 
 - Players may inspect thoughts of actors. Inspection requests are published on the ring, picked up by the target agent’s communication thread, and forwarded on the wire to the worker C-layer.
-- Desire pushes are supervisory. Only a defined over-mind family agent receives desires from the player. The player publishes to the ring; communication forwards to the over-mind’s connection; the C-layer injects the desire into that script.
+- Desire pushes are supervisory. Only a defined over-mind agent receives desires from the player. The player publishes to the ring; communication forwards to the over-mind’s connection; the C-layer injects the desire into that script.
 
 Thought summaries travel the reverse direction (Lisp → C-layer → wire → communication → message ring → player).
 
 ## Separation from UDS
 
-Agent-to-agent desire/belief exchange inside a family uses UNIX-domain sockets on the agent host and does not traverse the message service. The message service is the player-facing and team-shared path.
+Castes of one agent share that agent's worker. That exchange is not this process. The message service is the player-facing and team-shared path.
 
 ## Done
 
-- Team subscription joins player and family.
+- Team subscription joins a player and an agent.
 - Shared team map is cached and visible to both.
 - Inspection reaches any actor; desires reach only the over-mind.
 - No public sockets are opened by the message process.

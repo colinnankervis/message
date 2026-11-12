@@ -1,5 +1,7 @@
 # Message host
 
+Not built. The notes in this directory are the design.
+
 Sibling process to simulation and communication. Spawned by the master.
 No public sockets. Lives on the same host as simulation and communication
 so it can use memfd rings. Agenthost and agentworker may run on any host;
