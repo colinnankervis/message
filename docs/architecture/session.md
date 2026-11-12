@@ -21,20 +21,21 @@ Two rings: comm → message, and message → comm.
 - Post and pull indexes in a small header, same atomic style as the
   control region.
 
-These are starting sizes. Raise them if a 100x100 full snapshot must
-transit the ring before MAP6 chunking lands. Do not invent a third buffer.
+These are starting sizes. The live viewport is 81 cells, so a slot of
+16384 already covers that chunk. Do not size this ring for a 100×100
+snapshot. Do not invent a third buffer.
 
 ## 3. Team membership
 
 Each game database gains:
 
 - team: id, name
-- team_member: team_id, member_kind (user, agent, family), member_id
+- team_member: team_id, member_kind (user, agent), member_id
 
-A game master creates teams and assigns users, agents, or families.
+A game master creates teams and assigns users or agents.
 Message reads this (or receives it from communication at login) to know
 which connection belongs to which team. Account → team for a player.
-actor_id → team for a body (via the family or agent that owns it).
+actor_id → team for a body through the agent that owns that caste.
 
 ## 4. Desire and inspect wire forms
 
@@ -69,10 +70,10 @@ Drop. No queue beyond the ring, no reject back to the sender in this cut.
 
 ## 6. MAP6 dependency
 
-Team-map merge needs the MAP6 header fields (origin/offset, publisher
-tag, geometry id, watermark). Until those exist, message accepts full
-snapshots only and treats every publisher as the single publisher.
-Do not block desire and inspect on MAP6.
+Team-map merge needs the MAP6 window (origin, publisher, `world_gen`,
+watermark). Those fields are on the live viewport. This process is not
+built, so it does not accept snapshots. Do not block desire and inspect
+on MAP6.
 
 ## 7. Identity
 
