@@ -1,0 +1,9 @@
+# Installed as /etc/gamed/message.cnf, mode 0400, owner sim.
+# Nothing reads this yet. The account is gamed_message.
+# It selects team and team_member. Replace the password.
+
+[client]
+host=localhost
+socket=/run/mysqld/mysqld.sock
+user=gamed_message
+password=replace-me
