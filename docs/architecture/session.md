@@ -17,7 +17,7 @@ Two rings: comm → message, and message → comm.
 - 256 slots each.
 - Slot size 16384 bytes. Enough for a 9x9 MAP6 chunk or a desire/inspect
   envelope, with headroom. PROTO_DELTA_MAX is 8192; this is 2x that.
-- Each slot: uint32 length, uint32 type, uint32 reserved, then payload.
+- Each slot: uint32 length, uint32 type, uint32 team_id, uint32 reserved, then payload. The reserved word is 0.
 - Post and pull indexes in a small header, same atomic style as the
   control region.
 
@@ -30,7 +30,7 @@ snapshot. Do not invent a third buffer.
 Each game database gains:
 
 - team: id, name
-- team_member: team_id, member_kind (user, agent), member_id
+- team_member: team_id, login_type (1 player, 2 agent), login_id. One login is on at most one team.
 
 A game master creates teams and assigns users or agents.
 Message reads this (or receives it from communication at login) to know
@@ -74,8 +74,8 @@ This process does not merge a viewport and does not store a map.
 A published viewport is fanned out as `team-maps.md` describes.
 The receiving communication thread merges it into that login's
 local belief map, and only when `belief_map` is set. Desire and
-inspect do not wait on MAP6. This process is not built, so it
-does not accept a map image.
+inspect do not wait on MAP6. This process does not accept a map
+image.
 
 ## 7. Identity
 
