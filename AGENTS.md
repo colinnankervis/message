@@ -1,10 +1,10 @@
 ## Project instructions
 
-- Not built. This repository has no sources and no binary. Do not add a program unless asked.
-- `config/etc-gamed/message.cnf` is the MariaDB sample. The installed file is `/etc/gamed/message.cnf`. The account is `gamed_message`. Nothing reads it yet.
-- It will be the message-passing process, a sibling of simulation and communication. The master will spawn it. It has no public socket. Players and agents reach it through communication.
-- It will be a pure message bus. It stores no map. It fans a published viewport out to the other members' communication threads, and those threads merge it into their own belief maps. It also carries desires, inspect traffic, and team chat. Per-observer session views stay with communication. The world and the tick stay with simulation.
-- `docs/architecture/overview.md` binds the process. `docs/architecture/team-maps.md`, `desires.md`, `inspect.md`, `queues.md`, `session.md`, `player-agent.md`, and `wire-notes.md` are the design. `docs/architecture/ruleset6.md` marks this as a later phase. Those notes stay ahead of the code.
+- Viewport fan-out is built. `message.c` is the program. `build/message` is the binary. It is not installed. Desires, inspect, and team chat are not built.
+- `config/etc-gamed/message.cnf` is the MariaDB sample. The installed file is `/etc/gamed/message.cnf`. The account is `gamed_message`. The process reads it, selects `team` and `team_member`, and inserts `message_log`.
+- It is the message-passing process, a sibling of simulation and communication. The master spawns it when its role is `core_daemons=yes`, together with simulation and communication. It has no public socket. Players and agents reach it through communication.
+- It is a pure message bus. It stores no map. It fans a published viewport out to the other members' communication threads, and those threads merge it into their own belief maps. Desires, inspect traffic, and team chat stay a later cut. Per-observer session views stay with communication. The world and the tick stay with simulation.
+- `docs/architecture/overview.md` binds the process. `docs/architecture/team-maps.md` is the viewport path. `desires.md`, `inspect.md`, `queues.md`, `session.md`, `player-agent.md`, and `wire-notes.md` still describe later cuts. `docs/architecture/ruleset6.md` marks the viewport path built.
 
 ## Branch rules
 

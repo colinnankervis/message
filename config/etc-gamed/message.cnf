@@ -1,6 +1,7 @@
 # Installed as /etc/gamed/message.cnf, mode 0400, owner sim.
-# Nothing reads this yet. The account is gamed_message.
-# It selects team and team_member. Replace the password.
+# The message process reads this file. The account is gamed_message.
+# It selects team and team_member and inserts message_log.
+# Replace the password.
 
 [client]
 host=localhost
