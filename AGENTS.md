@@ -1,6 +1,7 @@
 ## Project instructions
 
 - Not built. This repository has no sources and no binary. Do not add a program unless asked.
+- `config/etc-gamed/message.cnf` is the MariaDB sample. The installed file is `/etc/gamed/message.cnf`. The account is `gamed_message`. Nothing reads it yet.
 - It will be the message-passing process, a sibling of simulation and communication. The master will spawn it. It has no public socket. Players and agents reach it through communication.
 - It will host the shared map for players and agents, and carry desires and inspect traffic. Per-observer session views stay with communication. The world and the tick stay with simulation.
 - `docs/architecture/overview.md` binds the process. `docs/architecture/team-maps.md`, `desires.md`, `inspect.md`, `queues.md`, `session.md`, `player-agent.md`, and `wire-notes.md` are the design. `docs/architecture/ruleset6.md` marks this as a later phase. Those notes stay ahead of the code.
