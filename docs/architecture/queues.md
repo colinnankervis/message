@@ -5,10 +5,15 @@ Post and pull. Session affinity is by connection, not by actor.
 
 ## What rides the bus
 
-- teammate snapshots and deltas (team shared map)
+This process is a pure message bus. It stores no map.
+
+- a published viewport. Message forwards it
 - player → agent desires
 - agent → player inspect text
 - later, inter-agent messages that are not co-located
+
+The receiving communication thread merges a viewport into that login's
+local belief map. See `team-maps.md`.
 
 ## Boundary
 
@@ -16,4 +21,4 @@ Communication is the only process with a public socket. A frame that
 must reach another client or agent is handed to message; the recipient's
 communication thread pulls it and writes it on that connection.
 Message does not parse capability-requests and does not run Lisp.
-It moves bytes and routes by actor_id or account.
+It moves bytes and routes by actor_id or account. It does not merge a map.

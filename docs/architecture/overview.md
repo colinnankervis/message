@@ -11,12 +11,14 @@ they speak only network sockets to communication.
 master
   ├─ simulation
   ├─ communication     ← public TCP, pure multiplexer
-  └─ message           ← memfd only, teams + internal bus
+  └─ message           ← memfd only, fan-out bus
 ```
 
 Communication is the only process that touches a public TCP socket.
-Message never does. It owns per-team shared maps and the internal bus
-that carries teammate snapshots/deltas, player→agent desires, and
-agent→player inspect text.
+Message never does. It stores no map and writes no map state. It
+receives a published viewport from a member communication thread and
+delivers that viewport to the other members' communication threads.
+Map participation, membership, and persistence are `team-maps.md`.
+The bus also carries desires, inspect requests and replies, and team chat.
 
 See queues.md, team-maps.md, desires.md, inspect.md, and wire-notes.md.

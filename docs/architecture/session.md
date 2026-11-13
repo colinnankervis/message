@@ -70,10 +70,12 @@ Drop. No queue beyond the ring, no reject back to the sender in this cut.
 
 ## 6. MAP6 dependency
 
-Team-map merge needs the MAP6 window (origin, publisher, `world_gen`,
-watermark). Those fields are on the live viewport. This process is not
-built, so it does not accept snapshots. Do not block desire and inspect
-on MAP6.
+This process does not merge a viewport and does not store a map.
+A published viewport is fanned out as `team-maps.md` describes.
+The receiving communication thread merges it into that login's
+local belief map, and only when `belief_map` is set. Desire and
+inspect do not wait on MAP6. This process is not built, so it
+does not accept a map image.
 
 ## 7. Identity
 
