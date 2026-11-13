@@ -1,30 +1,24 @@
-# Team maps (message)
+# Team pub/sub (message)
 
-Later cut. Builds on MAP6 snapshots.
+Phase 3. Not built.
 
 ## Role
 
-Not built. No program writes the path below. Per-observer maps are the next communication cut, `communication/docs/architecture/map6.md` (`comm/players` and `comm/agents`). This process does not write those.
+Pure fan-out bus. Sibling to simulation and communication, spawned by the master, no public sockets.
+Stores no map file and writes no map state.
+Receives published viewports from member communication threads and delivers them to the other members’ communication threads.
+Also carries non-map traffic: desires, inspect requests/replies, team chat.
 
-The message process (sibling to simulation and communication, spawned by the master, no public sockets) owns team belief maps:
+## Map participation
 
-- /home/gamed/<gamename>/teams/<teamname>/<mapname>.str
-
-It receives 9×9s (or deltas) posted by subscribed communication threads over memfd rings, merges them into the team map (single writer, double-buffer), and makes other members’ views available for pull. It has no body of its own; members are its only data source.
-
-## Persistence
-
-Same flush switch:
-
-- flush=off: team map is RAM-only.
-- flush=on: a flush thread writes the team belief map.
+Only communication threads whose login has the belief_map flag set publish and receive map updates.
+Each such thread merges received viewports into its own local belief map (it remains the sole writer of that map).
+Flag-clear members may use the bus for non-map messages but ignore map traffic.
 
 ## Membership
 
-Team and team_member tables in the game schema. A game master creates teams and assigns players or agents. Read at startup (and on reload). No master-daemon opcodes required for ordinary membership changes. There is no family member.
+team and team_member tables (created empty in Phase 2). Read at login. A type-2 agent login on a team places every instantiated caste under that login on the team. Change requires re-login.
 
-## Additional duties
+## Persistence
 
-The same process is the internal bus for desires, intent/thought streams, mind-read replies, and in-game player communication. Optional message_log. Credential file /etc/gamed/message.cnf.
-
-The live wire window is origin, publisher, `world_gen`, a per-cell watermark, and `PROTO_VIEW_MORE`. There is no geometry-id field. That is the form this ring would carry.
+None for maps. Local belief-map flush stays with communication.
