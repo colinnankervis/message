@@ -8,11 +8,11 @@ The message process is a sibling of simulation and communication, spawned by the
 
 ## Team membership
 
-A team is a subscription to the pub/sub MPI. A player and an agent join the same team. Membership is how the message service knows which shared map and which desire/inspection channels they share. There is no family member.
+A team is a subscription to the pub/sub MPI. A player and an agent join the same team. Membership is which communication threads receive each other's published viewports, and which desire and inspect channels they share. There is no family member. There is no per-team map in this process.
 
-## Shared map
+## Map fan-out
 
-The message service holds a per-team cached map. Players and agents see the same view of the team map. Ordinary body views continue to travel the view protocol over TCP; the message service supplies the shared team overlay and the internal bus.
+Message stores no map. A communication thread publishes a viewport after its own local merge when `belief_map` is set and the login is a team member. Message delivers that viewport to the other members' communication threads. Each receiving thread merges it into its own local belief map and remains the sole writer of that map. A flag-clear member may use the bus for non-map messages and ignores map traffic. Ordinary body views continue to travel the view protocol over TCP. The rule is `team-maps.md`.
 
 ## Inspection and desires
 
@@ -23,11 +23,11 @@ Thought summaries travel the reverse direction (Lisp → C-layer → wire → co
 
 ## Separation from UDS
 
-Castes of one agent share that agent's worker. That exchange is not this process. The message service is the player-facing and team-shared path.
+Castes of one agent share that agent's worker. That exchange is not this process. The message service is the team bus between players and agents.
 
 ## Done
 
 - Team subscription joins a player and an agent.
-- Shared team map is cached and visible to both.
+- Viewports are fanned out. Each communication thread keeps its own belief map.
 - Inspection reaches any actor; desires reach only the over-mind.
 - No public sockets are opened by the message process.

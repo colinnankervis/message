@@ -4,7 +4,7 @@ What message needs to know about the existing wire.
 
 ## Frames it may see
 
-- PROTO_VIEW_SNAPSHOT, PROTO_VIEW_DELTA (team maps)
+- a published viewport. Message forwards the bytes and does not keep a map
 - desire and inspect envelopes (above)
 - RESULT and REJECT only as opaque replies it routes
 
@@ -20,4 +20,4 @@ Account is the key for a human player. Message does not invent a third.
 - run Lisp
 - own resume-token matching (the agent does that)
 
-It moves bytes between connection threads and merges team maps.
+It moves bytes between connection threads. Merges happen in communication.
