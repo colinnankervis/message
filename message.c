@@ -4,9 +4,9 @@
  * --write-fd is message → comm. One router thread owns both rings.
  * It reads team_id from the slot header, copies the viewport to
  * every other current member, and drops a copy the outbound ring
- * will not take. One logging thread inserts message_log. The main
- * thread waits for signals. SIGHUP asks the router to re-read
- * team and team_member.
+ * will not take. One logging thread inserts message_log. A forward
+ * row is written only when a copy is dropped. The main thread waits
+ * for signals. SIGHUP asks the router to re-read team and team_member.
  */
 
 #include "fan.h"
@@ -14,6 +14,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <inttypes.h>
 #include <mysql.h>
 #include <pthread.h>
 #include <signal.h>
@@ -214,7 +215,8 @@ static void forward_one(const unsigned char *payload, uint32_t length, uint32_t 
 	uint32_t i;
 	uint32_t delivered = 0;
 	uint32_t dropped = 0;
-	char detail[64];
+	/* Worst case is 76 characters plus NUL: uint32 type, uint64 id, two counts. */
+	char detail[96];
 	size_t need;
 
 	if (length < sizeof route || length > sizeof copy) {
@@ -263,9 +265,12 @@ static void forward_one(const unsigned char *payload, uint32_t length, uint32_t 
 		else
 			delivered++;
 	}
-	if (delivered == 0 && dropped == 0)
+	/* A clean delivery, including a team with no other member, is not a row. */
+	if (dropped == 0)
 		return;
-	snprintf(detail, sizeof detail, "delivered %u dropped %u", delivered, dropped);
+	snprintf(detail, sizeof detail,
+		 "from %" PRIu32 "/%" PRIu64 " delivered %u dropped %u",
+		 route.source_type, route.source_id, delivered, dropped);
 	log_post("forward", 1, team, detail);
 }
 

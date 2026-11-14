@@ -12,7 +12,7 @@ Two rings exist per game (shared by all teams):
 
 One router thread owns both rings. One logging thread inserts `message_log`. The main thread handles signals. There is no per-team thread and no per-team ring.
 Receives published viewports (`team_id` in the slot header), demultiplexes, and delivers a copy to every other current member of that team.
-A full outbound ring drops that copy. An unreachable subscriber is dropped. A team with no other member does not write a forward row.
+A full outbound ring drops that copy. An unreachable subscriber is dropped. A clean delivery writes no forward row. That includes a team with no other member. A forward row is written when at least one copy is dropped. The detail is `from <login_type>/<login_id> delivered N dropped N`, using the publishing login already in the viewport.
 SIGHUP re-reads `team` and `team_member`. Control opcode `reload-teams` is that signal. It does not restart the process.
 Simulation does not post viewports on these rings.
 
@@ -34,4 +34,4 @@ Team deletion or membership removal forces a live session to disconnect. That di
 ## Persistence
 
 None for maps. Local belief-map flush stays with communication.
-The logging thread writes `message_log`. The event kinds are `start`, `stop`, `reload`, `forward`, and `drop`.
+The logging thread writes `message_log`. The event kinds are `start`, `stop`, `reload`, `forward`, and `drop`. `forward` is a partial or total drop. `start`, `stop`, `reload`, and `drop` stay as they are. `drop` covers a bad viewport, an unknown team, membership that was not read, a bad slot, and an unused type.
