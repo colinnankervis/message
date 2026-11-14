@@ -1,6 +1,8 @@
 # Team pub/sub (message)
 
-Phase 3. Viewport fan-out is built. Chat rides the same rings. Desires and inspect are not built.
+Phase 3. Viewport fan-out is built. Chat rides the same rings.
+Desire and inspect envelopes are locked (desires.md, inspect.md,
+protocol desire-inspect.md). Their implementation is the follow-up cut.
 
 ## Role
 
@@ -16,13 +18,13 @@ A full outbound ring drops that copy. An unreachable subscriber is dropped. A cl
 SIGHUP re-reads `team` and `team_member`. Control opcode `reload-teams` is that signal. It does not restart the process.
 Simulation does not post viewports on these rings.
 
-Chat is the `CHAT` slot on these rings. Desires and inspect remain a follow-up cut.
+Chat is the `CHAT` slot on these rings. Desire and inspect are additional slot types on the same rings. Their payloads are the protocol layouts. Routing is by to_actor_id (desire) or to_account (inspect). Unreachable is dropped. No reject is written back in this cut.
 
 ## Map participation
 
 Only communication threads whose login has the belief_map flag set publish and receive map updates.
 Each such thread merges received viewports into its own local belief map (it remains the sole writer of that map).
-Flag-clear members ignore map traffic.
+Flag-clear members ignore map traffic. They may still send and receive desire and inspect.
 
 ## Membership
 
@@ -34,4 +36,4 @@ Team deletion or membership removal forces a live session to disconnect. That di
 ## Persistence
 
 None for maps. Local belief-map flush stays with communication.
-The logging thread writes `message_log`. The event kinds are `start`, `stop`, `reload`, `forward`, and `drop`. `forward` is a partial or total drop. `start`, `stop`, `reload`, and `drop` stay as they are. `drop` covers a bad viewport, an unknown team, membership that was not read, a bad slot, and an unused type.
+The logging thread writes `message_log`. The event kinds are `start`, `stop`, `reload`, `forward`, and `drop`. `forward` is a partial or total drop. `start`, `stop`, `reload`, and `drop` stay as they are. `drop` covers a bad viewport, an unknown team, membership that was not read, a bad slot, an unused type, an unreachable actor, an unreachable account, and a bad length.
