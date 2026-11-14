@@ -1,6 +1,6 @@
 # Team pub/sub (message)
 
-Phase 3. Viewport fan-out is built. Desires, inspect, and team chat are not.
+Phase 3. Viewport fan-out is built. Chat rides the same rings. Desires and inspect are not built.
 
 ## Role
 
@@ -16,7 +16,7 @@ A full outbound ring drops that copy. An unreachable subscriber is dropped. A cl
 SIGHUP re-reads `team` and `team_member`. Control opcode `reload-teams` is that signal. It does not restart the process.
 Simulation does not post viewports on these rings.
 
-Also prepared to carry non-map traffic later (desires, inspect, team chat); those envelopes are a follow-up cut.
+Chat is the `CHAT` slot on these rings. Desires and inspect remain a follow-up cut.
 
 ## Map participation
 
