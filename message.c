@@ -4,9 +4,11 @@
  * --write-fd is message → comm. One router thread owns both rings.
  * It reads team_id from the slot header, copies the viewport to
  * every other current member, and drops a copy the outbound ring
- * will not take. One logging thread inserts message_log. A forward
- * row is written only when a copy is dropped. The main thread waits
- * for signals. SIGHUP asks the router to re-read team and team_member.
+ * will not take. A chat slot is routed by the scope in its payload.
+ * Say is not a scope. This process does not record positions.
+ * One logging thread inserts message_log. A forward row is written
+ * only when a copy is dropped. The main thread waits for signals.
+ * SIGHUP asks the router to re-read team and team_member.
  */
 
 #include "fan.h"
@@ -274,6 +276,68 @@ static void forward_one(const unsigned char *payload, uint32_t length, uint32_t 
 	log_post("forward", 1, team, detail);
 }
 
+static void post_chat(const unsigned char *chat, uint32_t chat_n, uint32_t team,
+		      const struct msg_member *dest, uint32_t *delivered, uint32_t *dropped)
+{
+	struct proto_msg_chat_dest hdr;
+	unsigned char copy[sizeof hdr + sizeof(struct proto_chat) + PROTO_CHAT_MAX];
+	uint32_t length;
+
+	if (chat_n > sizeof(struct proto_chat) + PROTO_CHAT_MAX) {
+		(*dropped)++;
+		return;
+	}
+	memset(&hdr, 0, sizeof hdr);
+	hdr.dest_type = dest->login_type;
+	hdr.dest_id = dest->login_id;
+	length = (uint32_t)sizeof hdr + chat_n;
+	memcpy(copy, &hdr, sizeof hdr);
+	memcpy(copy + sizeof hdr, chat, chat_n);
+	if (proto_msg_post(write_ring, PROTO_MSG_TYPE_CHAT, team, copy, length) != 0)
+		(*dropped)++;
+	else
+		(*delivered)++;
+}
+
+/* Scope selects the destinations. The chat record is copied unchanged.
+ * A clean delivery is not a row.
+ */
+static void forward_chat(const unsigned char *payload, uint32_t length, uint32_t team)
+{
+	struct proto_chat chat;
+	struct msg_member dest[64];
+	uint32_t n;
+	uint32_t total = 0;
+	uint32_t i;
+	uint32_t delivered = 0;
+	uint32_t dropped = 0;
+	char detail[96];
+
+	if (length < sizeof chat || length > sizeof chat + PROTO_CHAT_MAX) {
+		log_post("drop", team != 0, team, "bad chat");
+		return;
+	}
+	memcpy(&chat, payload, sizeof chat);
+	if ((uint32_t)sizeof chat + (uint32_t)chat.text_len != length || chat.text_len == 0 ||
+	    chat.reserved1 != 0 || chat.reserved2 != 0 ||
+	    (chat.scope != PROTO_CHAT_TEAM && chat.scope != PROTO_CHAT_WORLD &&
+	     chat.scope != PROTO_CHAT_WHISPER)) {
+		log_post("drop", team != 0, team, "bad chat");
+		return;
+	}
+	n = msg_chat_dests(chat.scope, team, chat.target, members, member_n, dest, 64, &total);
+	if (total > n)
+		dropped += total - n;
+	for (i = 0; i < n; i++)
+		post_chat(payload, length, team, &dest[i], &delivered, &dropped);
+	if (dropped == 0)
+		return;
+	snprintf(detail, sizeof detail,
+		 "from %" PRIu32 "/%" PRIu64 " delivered %u dropped %u",
+		 1u, chat.from_account, delivered, dropped);
+	log_post("forward", 1, team, detail);
+}
+
 static void *router_main(void *unused)
 {
 	MYSQL *db = NULL;
@@ -318,6 +382,10 @@ static void *router_main(void *unused)
 		}
 		if (rc < 0) {
 			log_post("drop", 0, 0, "bad slot");
+			continue;
+		}
+		if (type == PROTO_MSG_TYPE_CHAT) {
+			forward_chat(payload, length, team);
 			continue;
 		}
 		if (type != PROTO_MSG_TYPE_VIEWPORT || team == 0) {
