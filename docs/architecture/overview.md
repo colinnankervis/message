@@ -1,6 +1,6 @@
 # Message host
 
-Viewport fan-out is built. Desires, inspect, and team chat in these notes are not.
+Viewport fan-out, chat, desire, and inspect are built.
 
 Sibling process to simulation and communication. Spawned by the master.
 No public sockets. Lives on the same host as simulation and communication
@@ -19,6 +19,6 @@ Message never does. It stores no map and writes no map state. It
 receives a published viewport from a member communication thread and
 delivers that viewport to the other members' communication threads.
 Map participation, membership, and persistence are `team-maps.md`.
-Desires, inspect requests and replies, and team chat are a later cut on this bus.
+Chat, desire, and inspect ride the same rings. Message routes them and does not interpret the payload.
 
 See queues.md, team-maps.md, desires.md, inspect.md, and wire-notes.md.

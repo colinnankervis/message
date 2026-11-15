@@ -1,8 +1,11 @@
 # Team pub/sub (message)
 
 Phase 3. Viewport fan-out is built. Chat rides the same rings.
-Desire and inspect envelopes are locked (desires.md, inspect.md,
-protocol desire-inspect.md). Their implementation is the follow-up cut.
+Desire and inspect ride these rings (desires.md, inspect.md,
+protocol desire-inspect.md). A desire is slot type 3 and an inspect
+is slot type 4. The payload is the chat address header and then the
+public record. Message length-checks that record and does not read
+the goal, the constraints, or the body.
 
 ## Role
 

@@ -1,7 +1,9 @@
 #include "fan.h"
+#include "message/bus.h"
 #include "view/view.h"
 
 #include <stddef.h>
+#include <string.h>
 
 uint32_t msg_others(const struct msg_member *in, uint32_t n, uint32_t team,
 		    uint32_t source_type, uint64_t source_id,
@@ -65,7 +67,8 @@ uint32_t msg_chat_dests(uint8_t scope, uint32_t team, uint64_t target,
 		for (i = 0; i < member_n; i++) {
 			if (members[i].team_id != team)
 				continue;
-			if (members[i].login_type != 1u && members[i].login_type != 2u)
+			/* Player logins only. A caste is login_type 2. */
+			if (members[i].login_type != 1u)
 				continue;
 			if (members[i].login_id == 0)
 				continue;
@@ -77,4 +80,40 @@ uint32_t msg_chat_dests(uint8_t scope, uint32_t team, uint64_t target,
 	if (total != NULL)
 		*total = matched;
 	return wrote;
+}
+
+int msg_envelope(int inspect, const void *payload, uint32_t length, const char **detail)
+{
+	struct proto_msg_chat_dest dest;
+	const unsigned char *rec;
+	uint32_t rec_n;
+	uint64_t id;
+
+	if (detail != NULL)
+		*detail = "bad length";
+	if (payload == NULL || length < sizeof dest)
+		return MSG_ENVELOPE_BAD_LENGTH;
+	memcpy(&dest, payload, sizeof dest);
+	rec = (const unsigned char *)payload + sizeof dest;
+	rec_n = length - (uint32_t)sizeof dest;
+	if (inspect) {
+		struct proto_inspect_view view;
+
+		if (!proto_inspect_open(rec, rec_n, &view))
+			return MSG_ENVELOPE_BAD_LENGTH;
+		id = view.to_account;
+		if (detail != NULL)
+			*detail = "unreachable account";
+	} else {
+		struct proto_desire_view view;
+
+		if (!proto_desire_open(rec, rec_n, &view))
+			return MSG_ENVELOPE_BAD_LENGTH;
+		id = view.to_actor_id;
+		if (detail != NULL)
+			*detail = "unreachable actor";
+	}
+	if (id == 0 || (dest.dest_type == 0 && dest.dest_id == 0))
+		return MSG_ENVELOPE_UNREACHABLE;
+	return MSG_ENVELOPE_FORWARD;
 }
