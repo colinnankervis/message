@@ -338,6 +338,26 @@ static void forward_chat(const unsigned char *payload, uint32_t length, uint32_t
 	log_post("forward", 1, team, detail);
 }
 
+/* One copy. The record after the address header is not interpreted.
+ * A clean copy writes no row. A full outbound ring uses the same
+ * detail as an unknown id.
+ */
+static void forward_envelope(const unsigned char *payload, uint32_t length, uint32_t team,
+			     int inspect)
+{
+	const char *detail = "bad length";
+	int decision = msg_envelope(inspect, payload, length, &detail);
+	uint32_t type = inspect ? PROTO_MSG_TYPE_INSPECT : PROTO_MSG_TYPE_DESIRE;
+
+	if (decision == MSG_ENVELOPE_FORWARD) {
+		if (proto_msg_post(write_ring, type, team, payload, length) != 0)
+			log_post("drop", team != 0, team,
+				 inspect ? "unreachable account" : "unreachable actor");
+		return;
+	}
+	log_post("drop", team != 0, team, detail);
+}
+
 static void *router_main(void *unused)
 {
 	MYSQL *db = NULL;
@@ -386,6 +406,14 @@ static void *router_main(void *unused)
 		}
 		if (type == PROTO_MSG_TYPE_CHAT) {
 			forward_chat(payload, length, team);
+			continue;
+		}
+		if (type == PROTO_MSG_TYPE_DESIRE) {
+			forward_envelope(payload, length, team, 0);
+			continue;
+		}
+		if (type == PROTO_MSG_TYPE_INSPECT) {
+			forward_envelope(payload, length, team, 1);
 			continue;
 		}
 		if (type != PROTO_MSG_TYPE_VIEWPORT || team == 0) {

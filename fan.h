@@ -31,4 +31,16 @@ uint32_t msg_chat_dests(uint8_t scope, uint32_t team, uint64_t target,
 			const struct msg_member *members, uint32_t member_n,
 			struct msg_member *out, uint32_t cap, uint32_t *total);
 
+/* Desire (inspect == 0) or inspect (inspect == 1).
+ * payload is the chat address header and then the public record.
+ * FORWARD is one copy. UNREACHABLE and BAD_LENGTH are drops.
+ * *detail is a string literal on a drop. A forward leaves it unchanged.
+ * The goal, the constraints, and the body are not read as text.
+ */
+#define MSG_ENVELOPE_FORWARD 0
+#define MSG_ENVELOPE_UNREACHABLE 1
+#define MSG_ENVELOPE_BAD_LENGTH 2
+
+int msg_envelope(int inspect, const void *payload, uint32_t length, const char **detail);
+
 #endif
