@@ -6,7 +6,8 @@
  * every other current member, and drops a copy the outbound ring
  * will not take. A chat slot is routed by the scope in its payload.
  * Say is not a scope. This process does not record positions.
- * One logging thread inserts message_log. A forward row is written
+ * One logging thread inserts message_log and samples the ring
+ * this process posts. A forward row is written
  * only when a copy is dropped. The main thread waits for signals.
  * SIGHUP asks the router to re-read team and team_member.
  */
@@ -478,6 +479,170 @@ static int insert_log(MYSQL *db, const struct log_item *item)
 	return 0;
 }
 
+static uint32_t admin_threshold(uint32_t max_occ, uint32_t cap)
+{
+	uint32_t pct;
+
+	if (cap == 0)
+		return 0;
+	pct = max_occ * 100u / cap;
+	if (pct >= 100u)
+		return 100u;
+	if (pct >= 90u)
+		return 90u;
+	if (pct >= 75u)
+		return 75u;
+	if (pct >= 50u)
+		return 50u;
+	if (pct >= 25u)
+		return 25u;
+	return 0;
+}
+
+static MYSQL_STMT *admin_stmt;
+static MYSQL *admin_db;
+static int admin_told;
+
+static void admin_fail(void)
+{
+	if (!admin_told) {
+		note("admin_log was not written\n");
+		admin_told = 1;
+	}
+}
+
+static void admin_detach(void)
+{
+	if (admin_stmt != NULL)
+		mysql_stmt_close(admin_stmt);
+	admin_stmt = NULL;
+	admin_db = NULL;
+}
+
+static int admin_insert(MYSQL *db, uint32_t current, uint32_t max_occ, uint32_t thr)
+{
+	char sql[256];
+	MYSQL_BIND b[5];
+	unsigned long plen;
+	unsigned long rlen;
+	char process[] = "message";
+	char region[] = "message-to-comm";
+	uint32_t cur;
+	uint32_t mx;
+	unsigned char pct;
+	int n;
+
+	if (admin_db != db) {
+		admin_detach();
+		admin_db = db;
+	}
+	if (admin_stmt == NULL) {
+		n = snprintf(sql, sizeof sql,
+			     "INSERT INTO `%s`.admin_log "
+			     "(process_name, region_name, current_occ, max_occ, threshold_pct) "
+			     "VALUES (?,?,?,?,?)",
+			     game_database);
+		if (n < 0 || (size_t)n >= sizeof sql)
+			return -1;
+		admin_stmt = mysql_stmt_init(db);
+		if (admin_stmt == NULL)
+			return -1;
+		if (mysql_stmt_prepare(admin_stmt, sql, (unsigned long)strlen(sql)) != 0) {
+			mysql_stmt_close(admin_stmt);
+			admin_stmt = NULL;
+			admin_db = NULL;
+			return -1;
+		}
+	}
+	plen = (unsigned long)strlen(process);
+	rlen = (unsigned long)strlen(region);
+	cur = current;
+	mx = max_occ;
+	pct = (unsigned char)thr;
+	memset(b, 0, sizeof b);
+	b[0].buffer_type = MYSQL_TYPE_STRING;
+	b[0].buffer = process;
+	b[0].buffer_length = plen;
+	b[0].length = &plen;
+	b[1].buffer_type = MYSQL_TYPE_STRING;
+	b[1].buffer = region;
+	b[1].buffer_length = rlen;
+	b[1].length = &rlen;
+	b[2].buffer_type = MYSQL_TYPE_LONG;
+	b[2].buffer = &cur;
+	b[2].is_unsigned = 1;
+	b[3].buffer_type = MYSQL_TYPE_LONG;
+	b[3].buffer = &mx;
+	b[3].is_unsigned = 1;
+	b[4].buffer_type = MYSQL_TYPE_TINY;
+	b[4].buffer = &pct;
+	b[4].is_unsigned = 1;
+	if (mysql_stmt_bind_param(admin_stmt, b) != 0 ||
+	    mysql_stmt_execute(admin_stmt) != 0) {
+		mysql_stmt_close(admin_stmt);
+		admin_stmt = NULL;
+		admin_db = NULL;
+		return -1;
+	}
+	return 0;
+}
+
+/* Quiet reconnect. open_db notes every refusal, and this wakes
+ * every 200 ms, so a down database is noted once.
+ */
+static int admin_live(MYSQL **db)
+{
+	MYSQL *next;
+
+	if (*db != NULL && mysql_ping(*db) == 0)
+		return 0;
+	admin_detach();
+	if (*db != NULL)
+		mysql_close(*db);
+	*db = NULL;
+	next = mysql_init(NULL);
+	if (next == NULL)
+		return -1;
+	mysql_options(next, MYSQL_READ_DEFAULT_FILE, MSG_CNF);
+	mysql_options(next, MYSQL_SET_CHARSET_NAME, "utf8mb4");
+	if (mysql_real_connect(next, NULL, NULL, NULL, game_database, 0, NULL, 0) == NULL) {
+		mysql_close(next);
+		return -1;
+	}
+	*db = next;
+	return 0;
+}
+
+static void admin_sample(MYSQL **db)
+{
+	struct proto_msg_ring *head = write_ring;
+	uint32_t post;
+	uint32_t pull;
+	uint32_t cur;
+	uint32_t mx;
+	uint32_t last;
+	uint32_t thr;
+
+	if (head == NULL)
+		return;
+	post = atomic_load_explicit((_Atomic uint32_t *)&head->post, memory_order_acquire);
+	pull = atomic_load_explicit((_Atomic uint32_t *)&head->pull, memory_order_acquire);
+	mx = atomic_load_explicit((_Atomic uint32_t *)&head->max_occupancy, memory_order_acquire);
+	last = atomic_load_explicit((_Atomic uint32_t *)&head->last_threshold, memory_order_acquire);
+	cur = post - pull;
+	if (cur > PROTO_MSG_SLOTS)
+		cur = PROTO_MSG_SLOTS;
+	thr = admin_threshold(mx, PROTO_MSG_SLOTS);
+	if (thr == 0 || thr <= last)
+		return;
+	if (admin_live(db) != 0 || admin_insert(*db, cur, mx, thr) != 0) {
+		admin_fail();
+		return;
+	}
+	atomic_store_explicit((_Atomic uint32_t *)&head->last_threshold, thr,
+			      memory_order_release);
+}
+
 static void *logger_main(void *unused)
 {
 	MYSQL *db = NULL;
@@ -498,27 +663,62 @@ static void *logger_main(void *unused)
 	for (;;) {
 		struct log_item item;
 		int stopping;
+		int timed_out = 0;
 
 		pthread_mutex_lock(&log_mu);
-		while (log_count == 0 && !atomic_load(&msg_stop))
-			pthread_cond_wait(&log_cv, &log_mu);
+		while (log_count == 0 && !atomic_load(&msg_stop)) {
+			struct timespec ts;
+			int wr;
+
+			if (clock_gettime(CLOCK_REALTIME, &ts) != 0) {
+				if (pthread_cond_wait(&log_cv, &log_mu) != 0) {
+					pthread_mutex_unlock(&log_mu);
+					goto logger_out;
+				}
+				continue;
+			}
+			ts.tv_nsec += 200000000L;
+			if (ts.tv_nsec >= 1000000000L) {
+				ts.tv_sec++;
+				ts.tv_nsec -= 1000000000L;
+			}
+			wr = pthread_cond_timedwait(&log_cv, &log_mu, &ts);
+			if (wr == ETIMEDOUT) {
+				if (log_count == 0 && !atomic_load(&msg_stop)) {
+					timed_out = 1;
+					break;
+				}
+				continue;
+			}
+			if (wr != 0) {
+				pthread_mutex_unlock(&log_mu);
+				goto logger_out;
+			}
+		}
 		stopping = log_count == 0 && atomic_load(&msg_stop);
-		if (!stopping) {
+		if (!stopping && !timed_out) {
 			item = log_q[log_head];
 			log_head = (log_head + 1u) % LOG_CAP;
 			log_count--;
 		}
 		pthread_mutex_unlock(&log_mu);
+		if (timed_out) {
+			admin_sample(&db);
+			continue;
+		}
 		if (stopping)
 			break;
 		if (db == NULL || mysql_ping(db) != 0) {
+			admin_detach();
 			if (db != NULL)
 				mysql_close(db);
 			db = open_db();
 		}
 		if (db == NULL || insert_log(db, &item) != 0)
 			note("log row was not written\n");
+		admin_sample(&db);
 	}
+logger_out:
 	if (db != NULL) {
 		struct log_item stop;
 
@@ -526,6 +726,7 @@ static void *logger_main(void *unused)
 		snprintf(stop.kind, sizeof stop.kind, "stop");
 		if (insert_log(db, &stop) != 0)
 			note("log row was not written\n");
+		admin_detach();
 		mysql_close(db);
 	}
 	mysql_thread_end();
