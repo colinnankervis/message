@@ -22,3 +22,14 @@ Map participation, membership, and persistence are `team-maps.md`.
 Chat, desire, and inspect ride the same rings. Message routes them and does not interpret the payload.
 
 See queues.md, team-maps.md, desires.md, inspect.md, and wire-notes.md.
+
+
+## Admin log
+
+The existing logger thread samples both message rings. It reads
+`max_occupancy` on each ring, computes the highest threshold
+crossed by that high-water mark, updates `last_threshold` when
+higher, and inserts a row into `admin_log`. The producer path
+(`proto_msg_post`) only updates `max_occupancy`. See
+`protocol/docs/architecture/control-region.md` and
+`protocol/message/bus.h`.
