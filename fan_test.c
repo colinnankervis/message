@@ -188,6 +188,85 @@ int main(void)
 				       MSG_ENVELOPE_UNREACHABLE &&
 			       strcmp(detail, "unreachable account") == 0);
 	}
+	{
+		unsigned char rec[64];
+		unsigned char slot[128];
+		struct proto_msg_chat_dest dest;
+		uint64_t from_account = 4;
+		uint64_t actor_id = 99;
+		uint16_t token_n = 6;
+		uint32_t nrec;
+		const char *detail = NULL;
+
+		memset(rec, 0, sizeof rec);
+		memcpy(rec, &from_account, 8);
+		memcpy(rec + 8, &actor_id, 8);
+		rec[16] = 0;
+		memcpy(rec + 17, &token_n, 2);
+		memcpy(rec + 19, "token1", 6);
+		nrec = 25;
+		expect("request ok", proto_inspect_request_ok(rec, nrec) == 1);
+		expect("request ids",
+		       proto_inspect_request_ids(rec, 16, &from_account, &actor_id) == 1 &&
+			       from_account == 4 && actor_id == 99);
+		expect("short prefix is not ids",
+		       proto_inspect_request_ids(rec, 15, &from_account, &actor_id) == 0);
+		memset(&dest, 0, sizeof dest);
+		dest.dest_type = 2;
+		dest.dest_id = 9;
+		memcpy(slot, &dest, sizeof dest);
+		memcpy(slot + sizeof dest, rec, nrec);
+		expect("live request forwards once",
+		       msg_inspect_request(slot, (uint32_t)sizeof dest + nrec, &detail) ==
+			       MSG_ENVELOPE_FORWARD);
+
+		dest.dest_type = 0;
+		dest.dest_id = 0;
+		memcpy(slot, &dest, sizeof dest);
+		expect("request dest 0/0 is unreachable",
+		       msg_inspect_request(slot, (uint32_t)sizeof dest + nrec, &detail) ==
+				       MSG_ENVELOPE_UNREACHABLE &&
+			       detail != NULL && strcmp(detail, "unreachable actor") == 0);
+
+		dest.dest_type = 2;
+		dest.dest_id = 9;
+		memset(rec + 8, 0, 8);
+		memcpy(slot, &dest, sizeof dest);
+		memcpy(slot + sizeof dest, rec, nrec);
+		expect("request actor 0 is unreachable",
+		       msg_inspect_request(slot, (uint32_t)sizeof dest + nrec, &detail) ==
+				       MSG_ENVELOPE_UNREACHABLE &&
+			       strcmp(detail, "unreachable actor") == 0);
+
+		memcpy(rec + 8, &actor_id, 8);
+		memset(rec, 0, 8);
+		memcpy(slot + sizeof dest, rec, nrec);
+		expect("request account 0 is unreachable",
+		       msg_inspect_request(slot, (uint32_t)sizeof dest + nrec, &detail) ==
+				       MSG_ENVELOPE_UNREACHABLE &&
+			       strcmp(detail, "unreachable actor") == 0);
+
+		expect("request short buffer is bad length",
+		       msg_inspect_request(slot, 8, &detail) == MSG_ENVELOPE_BAD_LENGTH &&
+			       strcmp(detail, "bad length") == 0);
+
+		memcpy(rec, &from_account, 8);
+		rec[16] = 9;
+		memcpy(slot + sizeof dest, rec, nrec);
+		expect("request kind is bad length",
+		       msg_inspect_request(slot, (uint32_t)sizeof dest + nrec, &detail) ==
+			       MSG_ENVELOPE_BAD_LENGTH &&
+			       strcmp(detail, "bad length") == 0);
+
+		rec[16] = 0;
+		rec[17] = 0;
+		rec[18] = 0;
+		nrec = 19;
+		memcpy(slot + sizeof dest, rec, nrec);
+		expect("request empty token is bad length",
+		       msg_inspect_request(slot, (uint32_t)sizeof dest + nrec, &detail) ==
+			       MSG_ENVELOPE_BAD_LENGTH);
+	}
 
 	if (fails != 0)
 		return 1;

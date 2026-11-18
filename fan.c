@@ -117,3 +117,28 @@ int msg_envelope(int inspect, const void *payload, uint32_t length, const char *
 		return MSG_ENVELOPE_UNREACHABLE;
 	return MSG_ENVELOPE_FORWARD;
 }
+
+int msg_inspect_request(const void *payload, uint32_t length, const char **detail)
+{
+	struct proto_msg_chat_dest dest;
+	const unsigned char *rec;
+	uint32_t rec_n;
+	uint64_t from_account;
+	uint64_t actor_id;
+
+	if (detail != NULL)
+		*detail = "bad length";
+	if (payload == NULL || length < sizeof dest)
+		return MSG_ENVELOPE_BAD_LENGTH;
+	memcpy(&dest, payload, sizeof dest);
+	rec = (const unsigned char *)payload + sizeof dest;
+	rec_n = length - (uint32_t)sizeof dest;
+	if (!proto_inspect_request_ok(rec, rec_n) ||
+	    !proto_inspect_request_ids(rec, rec_n, &from_account, &actor_id))
+		return MSG_ENVELOPE_BAD_LENGTH;
+	if (detail != NULL)
+		*detail = "unreachable actor";
+	if (from_account == 0 || actor_id == 0 || (dest.dest_type == 0 && dest.dest_id == 0))
+		return MSG_ENVELOPE_UNREACHABLE;
+	return MSG_ENVELOPE_FORWARD;
+}
