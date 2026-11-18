@@ -359,6 +359,23 @@ static void forward_envelope(const unsigned char *payload, uint32_t length, uint
 	log_post("drop", team != 0, team, detail);
 }
 
+/* Same drop rule as a desire. Kind and the token are not read.
+ * A full outbound ring uses the unreachable detail.
+ */
+static void forward_inspect_request(const unsigned char *payload, uint32_t length, uint32_t team)
+{
+	const char *detail = "bad length";
+	int decision = msg_inspect_request(payload, length, &detail);
+
+	if (decision == MSG_ENVELOPE_FORWARD) {
+		if (proto_msg_post(write_ring, PROTO_MSG_TYPE_INSPECT_REQUEST, team, payload,
+				   length) != 0)
+			log_post("drop", team != 0, team, "unreachable actor");
+		return;
+	}
+	log_post("drop", team != 0, team, detail);
+}
+
 static void *router_main(void *unused)
 {
 	MYSQL *db = NULL;
@@ -415,6 +432,10 @@ static void *router_main(void *unused)
 		}
 		if (type == PROTO_MSG_TYPE_INSPECT) {
 			forward_envelope(payload, length, team, 1);
+			continue;
+		}
+		if (type == PROTO_MSG_TYPE_INSPECT_REQUEST) {
+			forward_inspect_request(payload, length, team);
 			continue;
 		}
 		if (type != PROTO_MSG_TYPE_VIEWPORT || team == 0) {

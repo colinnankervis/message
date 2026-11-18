@@ -43,4 +43,10 @@ uint32_t msg_chat_dests(uint8_t scope, uint32_t team, uint64_t target,
 
 int msg_envelope(int inspect, const void *payload, uint32_t length, const char **detail);
 
+/* Inspect request. Same three results. Kind and the token are not read
+ * as text. A zero id or dest 0/0 is unreachable actor. A walker failure
+ * is bad length.
+ */
+int msg_inspect_request(const void *payload, uint32_t length, const char **detail);
+
 #endif
