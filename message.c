@@ -32,7 +32,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MSG_CNF "/etc/gamed/message.cnf"
+static const char *msg_cnf = "/etc/gamed/message.cnf";
 #define MEMBER_CAP 4096u
 #define LOG_CAP 256u
 
@@ -133,7 +133,7 @@ static MYSQL *open_db(void)
 	db = mysql_init(NULL);
 	if (db == NULL)
 		return NULL;
-	mysql_options(db, MYSQL_READ_DEFAULT_FILE, MSG_CNF);
+	mysql_options(db, MYSQL_READ_DEFAULT_FILE, msg_cnf);
 	mysql_options(db, MYSQL_SET_CHARSET_NAME, "utf8mb4");
 	if (mysql_real_connect(db, NULL, NULL, NULL, game_database, 0, NULL, 0) == NULL) {
 		note("database: errno %u\n", mysql_errno(db));
@@ -630,7 +630,7 @@ static int admin_live(MYSQL **db)
 	next = mysql_init(NULL);
 	if (next == NULL)
 		return -1;
-	mysql_options(next, MYSQL_READ_DEFAULT_FILE, MSG_CNF);
+	mysql_options(next, MYSQL_READ_DEFAULT_FILE, msg_cnf);
 	mysql_options(next, MYSQL_SET_CHARSET_NAME, "utf8mb4");
 	if (mysql_real_connect(next, NULL, NULL, NULL, game_database, 0, NULL, 0) == NULL) {
 		mysql_close(next);
@@ -829,17 +829,19 @@ int main(int argc, char **argv)
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--database") == 0 && i + 1 < argc)
 			game_database = argv[++i];
+		else if (strcmp(argv[i], "--cnf") == 0 && i + 1 < argc)
+			msg_cnf = argv[++i];
 		else if (strcmp(argv[i], "--read-fd") == 0 && i + 1 < argc)
 			read_fd = need_fd(argv[++i]);
 		else if (strcmp(argv[i], "--write-fd") == 0 && i + 1 < argc)
 			write_fd = need_fd(argv[++i]);
 		else {
-			note("usage: message --database NAME --read-fd N --write-fd N\n");
+			note("usage: message --database NAME [--cnf PATH] --read-fd N --write-fd N\n");
 			return 2;
 		}
 	}
 	if (game_database == NULL || !ident_ok(game_database) || read_fd < 0 || write_fd < 0) {
-		note("usage: message --database NAME --read-fd N --write-fd N\n");
+		note("usage: message --database NAME [--cnf PATH] --read-fd N --write-fd N\n");
 		return 2;
 	}
 	read_ring = map_ring(read_fd, "inbound");
