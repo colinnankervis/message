@@ -16,9 +16,9 @@ Two rings exist per game (shared by all teams):
 - message → comm
 
 One router thread owns both rings. One logging thread inserts `message_log`. The main thread handles signals. There is no per-team thread and no per-team ring.
-Receives published viewports (`team_id` in the slot header), demultiplexes, and delivers a copy to every other current member of that team.
-A full outbound ring drops that copy. An unreachable subscriber is dropped. A clean delivery writes no forward row. That includes a team with no other member. A forward row is written when at least one copy is dropped. The detail is `from <login_type>/<login_id> delivered N dropped N`, using the publishing login already in the viewport.
-SIGHUP re-reads `team` and `team_member`. Control opcode `reload-teams` is that signal. It does not restart the process.
+Receives published viewports (`team_id` in the slot header), demultiplexes, and delivers a copy to every other live subscriber of that team.
+A full outbound ring drops that copy. An unreachable subscriber is dropped. A clean delivery writes no forward row. That includes a team with no other subscriber. A forward row is written when at least one copy is dropped. The detail is `from <login_type>/<login_id> delivered N dropped N`, using the publishing login already in the viewport.
+A subscribe slot names the login. `team_id` 0 removes it. The slot is not forwarded. SIGHUP is ignored. SIGTERM and SIGINT stop the process.
 Simulation does not post viewports on these rings.
 
 Chat is the `CHAT` slot on these rings. Desire and inspect are additional slot types on the same rings. Their payloads are the protocol layouts. Routing is by to_actor_id (desire) or to_account (inspect). Unreachable is dropped. No reject is written back in this cut.
@@ -31,12 +31,11 @@ Flag-clear members ignore map traffic. They may still send and receive desire an
 
 ## Membership
 
-team and team_member tables (created in Phase 2). A login may belong to at most one team.
-Communication reads membership at login and keeps that id for the session. This process re-reads the tables only on SIGHUP.
-A type-2 agent login on a team places every instantiated caste under that login on the team.
-Team deletion or membership removal forces a live session to disconnect. That disconnect is communication's. This cache still lists the login until the next reload.
+The subscriber list starts empty and holds at most one row per live login. Communication reads `team_member` at login and announces that team on bind. This process does not query `team` or `team_member`.
+A type-2 agent login on a team places every instantiated caste under that login on the team. The announcement is the login, counted across its slots.
+A login stays subscribed until communication announces `team_id` 0, which is the last unbind of that login. Removing the database row does not drop a socket that is still connected.
 
 ## Persistence
 
 None for maps. Local belief-map flush stays with communication.
-The logging thread writes `message_log`. The event kinds are `start`, `stop`, `reload`, `forward`, and `drop`. `forward` is a partial or total drop. `start`, `stop`, `reload`, and `drop` stay as they are. `drop` covers a bad viewport, an unknown team, membership that was not read, a bad slot, an unused type, an unreachable actor, an unreachable account, and a bad length.
+The logging thread writes `message_log`. The event kinds are `start`, `stop`, `reload`, `forward`, and `drop`. This process writes `start`, `stop`, `forward`, and `drop`. `reload` remains a legal value and is not written. `forward` is a partial or total drop. `drop` covers a bad viewport, an unknown team, a bad subscribe, a full subscriber table, a bad slot, an unused type, an unreachable actor, an unreachable account, and a bad length.

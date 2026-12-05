@@ -30,6 +30,43 @@ uint32_t msg_others(const struct msg_member *in, uint32_t n, uint32_t team,
 	return wrote;
 }
 
+int msg_subscribe(struct msg_member *in, uint32_t *n, uint32_t cap,
+		  uint32_t login_type, uint64_t login_id, uint32_t team_id)
+{
+	uint32_t i;
+	uint32_t count;
+
+	if (n == NULL || (in == NULL && cap != 0))
+		return -1;
+	if (login_id == 0 || (login_type != 1u && login_type != 2u))
+		return -1;
+	count = *n;
+	if (count > cap)
+		return -1;
+	for (i = 0; i < count; i++) {
+		if (in[i].login_type != login_type || in[i].login_id != login_id)
+			continue;
+		if (team_id == 0) {
+			in[i] = in[count - 1u];
+			memset(&in[count - 1u], 0, sizeof in[0]);
+			*n = count - 1u;
+			return 0;
+		}
+		in[i].team_id = team_id;
+		return 0;
+	}
+	if (team_id == 0)
+		return 0;
+	if (count >= cap || in == NULL)
+		return -1;
+	memset(&in[count], 0, sizeof in[0]);
+	in[count].team_id = team_id;
+	in[count].login_type = login_type;
+	in[count].login_id = login_id;
+	*n = count + 1u;
+	return 0;
+}
+
 static uint32_t put_dest(struct msg_member *out, uint32_t cap, uint32_t wrote,
 			 uint32_t login_type, uint64_t login_id)
 {

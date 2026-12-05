@@ -3,13 +3,14 @@
  * The master passes two memfds. --read-fd is comm → message.
  * --write-fd is message → comm. One router thread owns both rings.
  * It reads team_id from the slot header, copies the viewport to
- * every other current member, and drops a copy the outbound ring
- * will not take. A chat slot is routed by the scope in its payload.
+ * every other live subscriber of that team, and drops a copy the
+ * outbound ring will not take. Subscribers arrive on a subscribe
+ * slot. A chat slot is routed by the scope in its payload.
  * Say is not a scope. This process does not record positions.
  * One logging thread inserts message_log and samples the ring
  * this process posts. A forward row is written
  * only when a copy is dropped. The main thread waits for signals.
- * SIGHUP asks the router to re-read team and team_member.
+ * SIGHUP is ignored. SIGTERM and SIGINT stop the process.
  */
 
 #include "fan.h"
@@ -33,7 +34,6 @@
 #include <unistd.h>
 
 static const char *msg_cnf = "/etc/gamed/message.cnf";
-#define MEMBER_CAP 4096u
 #define LOG_CAP 256u
 
 struct log_item {
@@ -46,7 +46,7 @@ struct log_item {
 static const char *game_database;
 static void *read_ring;
 static void *write_ring;
-static struct msg_member members[MEMBER_CAP];
+static struct msg_member members[MSG_SUBSCRIBER_CAP];
 static uint32_t member_n;
 static struct log_item log_q[LOG_CAP];
 static uint32_t log_head;
@@ -54,7 +54,6 @@ static uint32_t log_count;
 static pthread_mutex_t log_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t log_cv = PTHREAD_COND_INITIALIZER;
 static atomic_int msg_stop;
-static atomic_int msg_reload;
 
 static void note(const char *fmt, ...)
 {
@@ -141,61 +140,6 @@ static MYSQL *open_db(void)
 		return NULL;
 	}
 	return db;
-}
-
-static int load_members(MYSQL *db)
-{
-	char sql[192];
-	MYSQL_RES *res;
-	MYSQL_ROW row;
-	uint32_t n = 0;
-	int truncated = 0;
-	int nw;
-
-	nw = snprintf(sql, sizeof sql,
-		      "SELECT team_id, login_type, login_id FROM `%s`.team_member",
-		      game_database);
-	if (nw < 0 || (size_t)nw >= sizeof sql || mysql_query(db, sql) != 0)
-		return -1;
-	res = mysql_store_result(db);
-	if (res == NULL)
-		return -1;
-	while ((row = mysql_fetch_row(res)) != NULL) {
-		char *end = NULL;
-		unsigned long long team;
-		unsigned long long login;
-		unsigned long type_n;
-		struct msg_member m;
-
-		if (row[0] == NULL || row[1] == NULL || row[2] == NULL)
-			continue;
-		errno = 0;
-		team = strtoull(row[0], &end, 10);
-		if (errno != 0 || end == row[0] || *end != '\0' || team == 0 ||
-		    team > UINT32_MAX)
-			continue;
-		type_n = strtoul(row[1], &end, 10);
-		if (end == row[1] || *end != '\0' || (type_n != 1 && type_n != 2))
-			continue;
-		errno = 0;
-		login = strtoull(row[2], &end, 10);
-		if (errno != 0 || end == row[2] || *end != '\0' || login == 0)
-			continue;
-		if (n >= MEMBER_CAP) {
-			truncated = 1;
-			break;
-		}
-		memset(&m, 0, sizeof m);
-		m.team_id = (uint32_t)team;
-		m.login_type = (uint32_t)type_n;
-		m.login_id = login;
-		members[n++] = m;
-	}
-	mysql_free_result(res);
-	member_n = n;
-	if (truncated)
-		note("member table truncated\n");
-	return 0;
 }
 
 static int team_known(uint32_t team)
@@ -376,39 +320,37 @@ static void forward_inspect_request(const unsigned char *payload, uint32_t lengt
 	log_post("drop", team != 0, team, detail);
 }
 
+/* The subscribe slot is not forwarded. team_id 0 removes the login. */
+static void take_subscribe(const unsigned char *payload, uint32_t length, uint32_t team)
+{
+	struct proto_msg_subscribe sub;
+
+	if (length != sizeof sub) {
+		log_post("drop", team != 0, team, "bad subscribe");
+		return;
+	}
+	memcpy(&sub, payload, sizeof sub);
+	if (sub.reserved != 0 || sub.login_id == 0 ||
+	    (sub.login_type != 1u && sub.login_type != 2u)) {
+		log_post("drop", team != 0, team, "bad subscribe");
+		return;
+	}
+	if (msg_subscribe(members, &member_n, MSG_SUBSCRIBER_CAP, sub.login_type, sub.login_id,
+			  team) != 0)
+		log_post("drop", 1, team, "subscriber table full");
+}
+
 static void *router_main(void *unused)
 {
-	MYSQL *db = NULL;
 	unsigned char payload[PROTO_MSG_SLOT];
 
 	(void)unused;
-	mysql_thread_init();
-	db = open_db();
-	if (db == NULL)
-		note("membership was not read\n");
-	else if (load_members(db) != 0)
-		note("membership was not read\n");
 	while (!atomic_load(&msg_stop)) {
 		uint32_t type = 0;
 		uint32_t team = 0;
 		uint32_t length = 0;
 		int rc;
 
-		if (atomic_exchange(&msg_reload, 0) != 0) {
-			if (db == NULL)
-				db = open_db();
-			if (db == NULL || mysql_ping(db) != 0) {
-				if (db != NULL)
-					mysql_close(db);
-				db = open_db();
-			}
-			if (db == NULL || load_members(db) != 0) {
-				note("membership was not read\n");
-				log_post("drop", 0, 0, "membership was not read");
-			} else {
-				log_post("reload", 0, 0, "team tables");
-			}
-		}
 		rc = proto_msg_pull(read_ring, &type, &team, payload, sizeof payload, &length);
 		if (rc == 0) {
 			struct timespec pause;
@@ -420,6 +362,10 @@ static void *router_main(void *unused)
 		}
 		if (rc < 0) {
 			log_post("drop", 0, 0, "bad slot");
+			continue;
+		}
+		if (type == PROTO_MSG_TYPE_SUBSCRIBE) {
+			take_subscribe(payload, length, team);
 			continue;
 		}
 		if (type == PROTO_MSG_TYPE_CHAT) {
@@ -444,9 +390,6 @@ static void *router_main(void *unused)
 		}
 		forward_one(payload, length, team);
 	}
-	if (db != NULL)
-		mysql_close(db);
-	mysql_thread_end();
 	return NULL;
 }
 
@@ -866,10 +809,11 @@ int main(int argc, char **argv)
 
 		if (sigwait(&wait, &sig) != 0)
 			continue;
-		if (sig == SIGHUP) {
-			atomic_store(&msg_reload, 1);
+		/* SIGHUP used to re-read team_member. Subscribers now arrive
+		 * on the ring. Ignore the signal so a leftover HUP does
+		 * not stop the process. */
+		if (sig == SIGHUP)
 			continue;
-		}
 		break;
 	}
 	atomic_store(&msg_stop, 1);

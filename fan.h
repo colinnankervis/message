@@ -12,6 +12,17 @@ struct msg_member {
 	uint64_t login_id;
 };
 
+/* Live logins. One row per login, not per seat. */
+#define MSG_SUBSCRIBER_CAP 64u
+
+/* team_id 0 removes the login. Any other id inserts or replaces.
+ * 0 the list changed or already matched. -1 the login is not a
+ * player or agent, the id is 0, or a new login does not fit in cap.
+ * A remove of a login that is absent is 0.
+ */
+int msg_subscribe(struct msg_member *in, uint32_t *n, uint32_t cap,
+		  uint32_t login_type, uint64_t login_id, uint32_t team_id);
+
 /* Copies members of team other than the source login into out.
  * Returns how many were written, at most cap. A member whose
  * login matches the source is not a destination.
