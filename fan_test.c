@@ -53,6 +53,26 @@ int main(void)
 	expect("no table", n == 0);
 
 	{
+		struct msg_member live[2];
+		uint32_t live_n = 0;
+
+		memset(live, 0, sizeof live);
+		expect("subscribe", msg_subscribe(live, &live_n, 2, 1, 2, 5) == 0 && live_n == 1 &&
+					    live[0].team_id == 5 && live[0].login_id == 2);
+		expect("replace team", msg_subscribe(live, &live_n, 2, 1, 2, 8) == 0 && live_n == 1 &&
+					       live[0].team_id == 8);
+		expect("second login", msg_subscribe(live, &live_n, 2, 2, 7, 8) == 0 && live_n == 2 &&
+					       live[1].login_type == 2 && live[1].login_id == 7);
+		expect("full table", msg_subscribe(live, &live_n, 2, 1, 3, 8) != 0 && live_n == 2);
+		expect("remove", msg_subscribe(live, &live_n, 2, 1, 2, 0) == 0 && live_n == 1 &&
+					 live[0].login_id == 7);
+		expect("remove is absent", msg_subscribe(live, &live_n, 2, 1, 2, 0) == 0 && live_n == 1);
+		expect("id 0", msg_subscribe(live, &live_n, 2, 1, 0, 1) != 0 && live_n == 1);
+		expect("room after remove", msg_subscribe(live, &live_n, 2, 1, 3, 4) == 0 &&
+						      live_n == 2 && live[1].team_id == 4);
+	}
+
+	{
 		uint32_t total = 0;
 
 		n = msg_chat_dests(1, 1, 0, in, 4, out, 4, &total);
