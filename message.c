@@ -164,7 +164,6 @@ static void forward_one(const unsigned char *payload, uint32_t length, uint32_t 
 	uint32_t dropped = 0;
 	/* Worst case is 76 characters plus NUL: uint32 type, uint64 id, two counts. */
 	char detail[96];
-	size_t need;
 
 	if (length < sizeof route || length > sizeof copy) {
 		log_post("drop", 1, team, "bad viewport");
@@ -175,9 +174,7 @@ static void forward_one(const unsigned char *payload, uint32_t length, uint32_t 
 		log_post("drop", 1, team, "bad viewport");
 		return;
 	}
-	need = sizeof route + (size_t)route.nobj * sizeof(struct proto_map_object) +
-	       (size_t)route.nobj * sizeof(struct proto_msg_name);
-	if (need != length) {
+	if (proto_msg_viewport_ok(payload, length, route.nobj, NULL, NULL) != 0) {
 		log_post("drop", 1, team, "bad viewport");
 		return;
 	}
