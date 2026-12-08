@@ -25,9 +25,8 @@ Chat is the `CHAT` slot on these rings. Desire and inspect are additional slot t
 
 ## Map participation
 
-Only communication threads whose login has the belief_map flag set publish and receive map updates.
-Each such thread merges received viewports into its own local belief map (it remains the sole writer of that map).
-Flag-clear members ignore map traffic. They may still send and receive desire and inspect.
+The team_map flag gates publish and receive of viewports. Communication publishes each stitched viewport, and the receiver forwards it as MAP_DELTA. Communication keeps no local image.
+Flag-clear accounts ignore map traffic and still use chat, desire, and inspect.
 
 ## Membership
 
@@ -37,5 +36,5 @@ A login stays subscribed until communication announces `team_id` 0, which is the
 
 ## Persistence
 
-None for maps. Local belief-map flush stays with communication.
+None for maps. Communication keeps no local image. This process stores no map.
 The logging thread writes `message_log`. The event kinds are `start`, `stop`, `reload`, `forward`, and `drop`. This process writes `start`, `stop`, `forward`, and `drop`. `reload` remains a legal value and is not written. `forward` is a partial or total drop. `drop` covers a bad viewport, an unknown team, a bad subscribe, a full subscriber table, a bad slot, an unused type, an unreachable actor, an unreachable account, and a bad length.

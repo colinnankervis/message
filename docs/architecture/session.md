@@ -72,10 +72,12 @@ Drop. No queue beyond the ring, no reject back to the sender in this cut.
 
 This process does not merge a viewport and does not store a map.
 A published viewport is fanned out as `team-maps.md` describes.
-The receiving communication thread merges it into that login's
-local belief map, and only when `belief_map` is set. Desire and
-inspect do not wait on MAP6. This process does not accept a map
-image.
+The `team_map` flag gates publish and receive. Communication
+publishes each stitched viewport, and the receiver forwards it
+as MAP_DELTA. Communication keeps no local image. A flag-clear
+account ignores map traffic and still uses chat, desire, and
+inspect. Desire and inspect do not wait on MAP6. This process
+does not accept a map image.
 
 ## 7. Identity
 
