@@ -12,7 +12,7 @@ A team is a subscription to the pub/sub MPI. A player and an agent join the same
 
 ## Map fan-out
 
-Message stores no map. A communication thread publishes a viewport after its own local merge when `belief_map` is set and the login is a team member. Message delivers that viewport to the other members' communication threads. Each receiving thread merges it into its own local belief map and remains the sole writer of that map. A flag-clear member may use the bus for non-map messages and ignores map traffic. Ordinary body views continue to travel the view protocol over TCP. The rule is `team-maps.md`.
+Message stores no map. The `team_map` flag gates publish and receive of viewports. Communication publishes each stitched viewport when the flag is set and the login is a team member. Message delivers that viewport to the other members' communication threads. The receiver forwards it as MAP_DELTA. Communication keeps no local image. A flag-clear account ignores map traffic and still uses chat, desire, and inspect. Ordinary body views continue to travel the view protocol over TCP. The rule is `team-maps.md`.
 
 ## Inspection and desires
 
@@ -28,6 +28,6 @@ Castes of one agent share that agent's worker. That exchange is not this process
 ## Done
 
 - Team subscription joins a player and an agent.
-- Viewports are fanned out. Each communication thread keeps its own belief map.
+- Viewports are fanned out. Communication keeps no local image. The receiver forwards each stitched viewport as MAP_DELTA.
 - Inspection reaches any actor; desires reach only the over-mind.
 - No public sockets are opened by the message process.

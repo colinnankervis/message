@@ -12,8 +12,8 @@ This process is a pure message bus. It stores no map.
 - agent → player inspect text
 - later, inter-agent messages that are not co-located
 
-The receiving communication thread merges a viewport into that login's
-local belief map. See `team-maps.md`.
+The receiving communication thread forwards the viewport as MAP_DELTA.
+Communication keeps no local image. See `team-maps.md`.
 
 ## Boundary
 
