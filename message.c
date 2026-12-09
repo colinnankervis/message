@@ -738,6 +738,17 @@ static int need_fd(const char *text)
 	return (int)n;
 }
 
+/* The prefix only. The parse loop still accepts or rejects the name. */
+static void peek_database(int argc, char **argv)
+{
+	int i;
+
+	for (i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--database") == 0 && i + 1 < argc)
+			game_database = argv[++i];
+	}
+}
+
 int main(int argc, char **argv)
 {
 	sigset_t block;
@@ -749,6 +760,7 @@ int main(int argc, char **argv)
 	int i;
 
 	setvbuf(stderr, NULL, _IOLBF, 0);
+	peek_database(argc, argv);
 	sigemptyset(&block);
 	sigaddset(&block, SIGHUP);
 	sigaddset(&block, SIGTERM);
