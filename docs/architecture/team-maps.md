@@ -25,8 +25,8 @@ Chat is the `CHAT` slot on these rings. Desire and inspect are additional slot t
 
 ## Map participation
 
-The team_map flag gates publish and receive of viewports. Communication publishes each stitched viewport, and the receiver forwards it as MAP_DELTA. Communication keeps no local image.
-Flag-clear accounts ignore map traffic and still use chat, desire, and inspect.
+A login keeps a private map. Team membership publishes a window. Communication publishes each stitched viewport when the login's team id is not 0, and the receiver forwards it as MAP_DELTA. Communication keeps no local image.
+A login whose team id is 0 ignores map traffic and still uses chat, desire, and inspect.
 
 ## Membership
 

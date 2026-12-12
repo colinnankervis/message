@@ -12,7 +12,7 @@ A team is a subscription to the pub/sub MPI. A player and an agent join the same
 
 ## Map fan-out
 
-Message stores no map. The `team_map` flag gates publish and receive of viewports. Communication publishes each stitched viewport when the flag is set and the login is a team member. Message delivers that viewport to the other members' communication threads. The receiver forwards it as MAP_DELTA. Communication keeps no local image. A flag-clear account ignores map traffic and still uses chat, desire, and inspect. Ordinary body views continue to travel the view protocol over TCP. The rule is `team-maps.md`.
+Message stores no map. A login keeps a private map. Team membership publishes a window. Communication publishes each stitched viewport when the login's team id is not 0. Message delivers that viewport to the other members' communication threads. The receiver forwards it as MAP_DELTA. Communication keeps no local image. A login whose team id is 0 ignores map traffic and still uses chat, desire, and inspect. Ordinary body views continue to travel the view protocol over TCP. The rule is `team-maps.md`.
 
 ## Inspection and desires
 
